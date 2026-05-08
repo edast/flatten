@@ -1,0 +1,17 @@
+# Compiled binary (but keep the flatten/ source package)
+/flatten
+/flatten.exe
+!/flatten/
+
+# Test artifacts
+*.test
+*.out
+coverage.txt
+/testdata/fuzz/
+
+# Editor / OS
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
