@@ -25,12 +25,12 @@ func TestFlatten(t *testing.T) {
 		{
 			name: "simple object",
 			in:   `{"foo":"bar"}`,
-			want: "foo = bar\n",
+			want: "foo = \"bar\"\n",
 		},
 		{
 			name: "nested object",
 			in:   `{"foo":{"bar":"baz"}}`,
-			want: "foo.bar = baz\n",
+			want: "foo.bar = \"baz\"\n",
 		},
 		{
 			name: "array of primitives uses bracket index",
@@ -55,7 +55,32 @@ func TestFlatten(t *testing.T) {
 		{
 			name: "scalars: null bool number string",
 			in:   `{"n":null,"t":true,"f":false,"i":42,"s":"hi"}`,
-			want: "f = false\ni = 42\nn = null\ns = hi\nt = true\n",
+			want: "f = false\ni = 42\nn = null\ns = \"hi\"\nt = true\n",
+		},
+		{
+			name: "string \"8080\" and number 8080 are distinguishable",
+			in:   `{"a":"8080","b":8080}`,
+			want: "a = \"8080\"\nb = 8080\n",
+		},
+		{
+			name: "string \"true\" and bool true are distinguishable",
+			in:   `{"a":"true","b":true}`,
+			want: "a = \"true\"\nb = true\n",
+		},
+		{
+			name: "string \"null\" and null are distinguishable",
+			in:   `{"a":"null","b":null}`,
+			want: "a = \"null\"\nb = null\n",
+		},
+		{
+			name: "embedded newline in string is escaped, not raw",
+			in:   `{"s":"line1\nline2"}`,
+			want: "s = \"line1\\nline2\"\n",
+		},
+		{
+			name: "embedded tab and quote in string are escaped",
+			in:   `{"s":"a\tb\"c"}`,
+			want: "s = \"a\\tb\\\"c\"\n",
 		},
 		{
 			name: "preserves large integer precision (json.Number)",
@@ -90,7 +115,7 @@ func TestFlatten(t *testing.T) {
 		{
 			name: "top-level scalar string",
 			in:   `"hello"`,
-			want: "hello\n",
+			want: "\"hello\"\n",
 		},
 		{
 			name: "top-level scalar number",
@@ -105,17 +130,74 @@ func TestFlatten(t *testing.T) {
 		{
 			name: "unicode keys and values",
 			in:   `{"日本":"語","emoji":"🎉"}`,
-			want: "emoji = 🎉\n日本 = 語\n",
+			want: "emoji = \"🎉\"\n日本 = \"語\"\n",
 		},
 		{
 			name: "deeply nested",
 			in:   `{"a":{"b":{"c":{"d":{"e":"f"}}}}}`,
-			want: "a.b.c.d.e = f\n",
+			want: "a.b.c.d.e = \"f\"\n",
 		},
 		{
 			name: "README example",
 			in:   `{"foo":"bar","baz":{"bar":[1,2,3,4,5]}}`,
-			want: "baz.bar[0] = 1\nbaz.bar[1] = 2\nbaz.bar[2] = 3\nbaz.bar[3] = 4\nbaz.bar[4] = 5\nfoo = bar\n",
+			want: "baz.bar[0] = 1\nbaz.bar[1] = 2\nbaz.bar[2] = 3\nbaz.bar[3] = 4\nbaz.bar[4] = 5\nfoo = \"bar\"\n",
+		},
+		{
+			name: "JSONC: line comment",
+			in:   "{\n  // greeting\n  \"a\": 1\n}",
+			want: "a = 1\n",
+		},
+		{
+			name: "JSONC: block comment",
+			in:   `{/* hello */"a":1/* trailing */,"b":2}`,
+			want: "a = 1\nb = 2\n",
+		},
+		{
+			name: "JSONC: trailing comma in object",
+			in:   `{"a":1,"b":2,}`,
+			want: "a = 1\nb = 2\n",
+		},
+		{
+			name: "JSONC: trailing comma in array",
+			in:   `{"a":[1,2,3,]}`,
+			want: "a[0] = 1\na[1] = 2\na[2] = 3\n",
+		},
+		{
+			name: "JSONC: comment after trailing comma",
+			in:   "{\"a\":[1,2,3, /* ok */]}",
+			want: "a[0] = 1\na[1] = 2\na[2] = 3\n",
+		},
+		{
+			name: "JSONC: // inside string is preserved",
+			in:   `{"s":"// not a comment"}`,
+			want: "s = \"// not a comment\"\n",
+		},
+		{
+			name: "JSONC: /* */ inside string is preserved",
+			in:   `{"s":"/* not a comment */"}`,
+			want: "s = \"/* not a comment */\"\n",
+		},
+		{
+			name: "JSONC: comma inside string is not a trailing comma",
+			in:   `{"s":"a,","b":1}`,
+			want: "b = 1\ns = \"a,\"\n",
+		},
+		{
+			name: "JSONC: escaped quote inside string",
+			in:   `{"s":"he said \"hi\""}`,
+			want: "s = \"he said \\\"hi\\\"\"\n",
+		},
+		{
+			name: "tsconfig-style JSONC config",
+			in: `{
+  // https://www.typescriptlang.org/tsconfig
+  "compilerOptions": {
+    "target": "es2020",
+    "strict": true,
+  },
+  "include": ["src/**/*"], /* sources only */
+}`,
+			want: "compilerOptions.strict = true\ncompilerOptions.target = \"es2020\"\ninclude[0] = \"src/**/*\"\n",
 		},
 	}
 
